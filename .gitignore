@@ -1,0 +1,15 @@
+.env
+.fleetcare-demo-credentials*
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+frontend/dist/
+backend/staticfiles/
+.idea/
+.vscode/*
+!.vscode/extensions.json

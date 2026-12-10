@@ -1,0 +1,7 @@
+Django==5.2.1
+djangorestframework==3.16.0
+django-filter==25.1
+drf-spectacular==0.28.0
+django-cors-headers==4.7.0
+pytest==8.4.2
+pytest-django==4.11.1
