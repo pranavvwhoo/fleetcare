@@ -8,7 +8,20 @@ SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
 if not SECRET_KEY:
     raise ImproperlyConfigured("Set DJANGO_SECRET_KEY in the environment before starting Django.")
 DEBUG = os.getenv("DJANGO_DEBUG", "false").lower() == "true"
-ALLOWED_HOSTS = [host.strip() for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if host.strip()]
+configured_hosts = os.getenv("DJANGO_ALLOWED_HOSTS", "").strip()
+if not configured_hosts:
+    configured_hosts = "localhost,127.0.0.1"
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in configured_hosts.split(",")
+    if host.strip()
+]
+for vercel_host in (
+    os.getenv("VERCEL_URL", "").strip(),
+    os.getenv("VERCEL_PROJECT_PRODUCTION_URL", "").strip(),
+):
+    if vercel_host and vercel_host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(vercel_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",

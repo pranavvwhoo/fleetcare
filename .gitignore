@@ -13,3 +13,5 @@ backend/staticfiles/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+.vercel
+.env*
