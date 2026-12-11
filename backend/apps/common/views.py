@@ -11,6 +11,7 @@ class SupabaseViewSet(viewsets.ViewSet):
     filterset_fields = ()
     search_fields = ()
     ordering_fields = ()
+    list_fields = "*"
     read_only = False
     page_size = 25
     max_page_size = 100
@@ -44,7 +45,7 @@ class SupabaseViewSet(viewsets.ViewSet):
         raise error from exc
 
     def query_params(self, request):
-        params = {"select": "*"}
+        params = {"select": self.list_fields}
         for field in self.filterset_fields:
             value = request.query_params.get(field)
             if value is not None:
@@ -65,10 +66,12 @@ class SupabaseViewSet(viewsets.ViewSet):
                     terms.append(f"{field}.{ 'desc' if term.startswith('-') else 'asc' }")
             if terms:
                 params["order"] = ",".join(terms)
+        else:
+            params["order"] = "id.desc"
 
         page = self._positive_int(request.query_params.get("page"), 1)
         page_size = min(self._positive_int(request.query_params.get("page_size"), self.page_size), self.max_page_size)
-        params["limit"] = str(page_size)
+        params["limit"] = str(page_size + 1)
         params["offset"] = str((page - 1) * page_size)
         return params, page, page_size
 
@@ -82,31 +85,19 @@ class SupabaseViewSet(viewsets.ViewSet):
 
     def list(self, request):
         params, page, page_size = self.query_params(request)
-        rows, headers = self.call_supabase(
+        rows = self.call_supabase(
             self.client.select,
             self.access_token,
             self.table,
             params,
-            count=True,
-            return_headers=True,
         )
-        content_range = next(
-            (
-                value
-                for key, value in headers.items()
-                if key.lower() == "content-range"
-            ),
-            "*/0",
-        )
-        try:
-            total = int(content_range.rsplit("/", 1)[1])
-        except (ValueError, IndexError):
-            total = len(rows)
+        has_next = len(rows) > page_size
+        rows = rows[:page_size]
         serializer = self.serializer_class(rows, many=True)
         return Response(
             {
-                "count": total,
-                "next": page + 1 if page * page_size < total else None,
+                "count": None,
+                "next": page + 1 if has_next else None,
                 "previous": page - 1 if page > 1 else None,
                 "results": serializer.data,
             }

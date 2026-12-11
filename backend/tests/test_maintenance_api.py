@@ -136,6 +136,49 @@ def test_manager_can_schedule_future_maintenance_with_timezone(
     assert supabase.rpc.call_args.args[2]["p_scheduled_at"] == scheduled_at
 
 
+def test_maintenance_list_includes_vehicle_code_and_assigned_mechanic_name(
+    api_client, manager, monkeypatch
+):
+    supabase = Mock()
+    supabase.select.return_value = [
+        {
+            "id": 31,
+            "vehicle_id": 8,
+            "vehicle": {
+                "vehicle_code": "FC-ABCD",
+                "registration_number": "KA01AB1234",
+            },
+            "requester_id": manager.id,
+            "assigned_mechanic_id": "00000000-0000-4000-8000-000000000004",
+            "assigned_mechanic": {
+                "first_name": "Asha",
+                "last_name": "Shah",
+            },
+            "title": "Brake inspection",
+            "description": "Inspect the brakes.",
+            "priority": "high",
+            "status": "assigned",
+            "closure_reason": "",
+            "scheduled_at": None,
+            "created_at": "2026-12-10T08:00:00Z",
+            "updated_at": "2026-12-10T08:00:00Z",
+        }
+    ]
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    response = api_client.get("/api/v1/maintenance-requests/")
+
+    assert response.status_code == 200
+    result = response.data["results"][0]
+    assert result["vehicle_code"] == "FC-ABCD"
+    assert result["vehicle_registration"] == "KA01AB1234"
+    assert result["mechanic_name"] == "Asha Shah"
+    query = supabase.select.call_args.args[2]
+    assert "vehicle:vehicles!maintenance_requests_vehicle_id_fkey" in query["select"]
+    assert "assigned_mechanic:profiles!maintenance_requests_assigned_mechanic_id_fkey" in query["select"]
+
+
 def test_schedule_requires_future_timezone_aware_time(api_client, manager, monkeypatch):
     supabase = Mock()
     monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)

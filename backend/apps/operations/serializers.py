@@ -6,6 +6,7 @@ from rest_framework import serializers
 class ServiceScheduleSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     vehicle = serializers.IntegerField(source="vehicle_id", min_value=1)
+    vehicle_code = serializers.CharField(source="vehicle.vehicle_code", read_only=True)
     service_type = serializers.CharField(max_length=120)
     interval_km = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     interval_months = serializers.IntegerField(min_value=1, max_value=32767, required=False, allow_null=True)
@@ -28,6 +29,7 @@ class ServiceScheduleSerializer(serializers.Serializer):
 class FuelRecordSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     vehicle = serializers.IntegerField(source="vehicle_id", min_value=1)
+    vehicle_code = serializers.CharField(source="vehicle.vehicle_code", read_only=True)
     recorded_by = serializers.UUIDField(read_only=True)
     recorded_on = serializers.DateField()
     odometer_km = serializers.IntegerField(min_value=0)
@@ -44,6 +46,7 @@ class FuelRecordSerializer(serializers.Serializer):
 class ExpenseRecordSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     vehicle = serializers.IntegerField(source="vehicle_id", min_value=1)
+    vehicle_code = serializers.CharField(source="vehicle.vehicle_code", read_only=True)
     recorded_by = serializers.UUIDField(read_only=True)
     incurred_on = serializers.DateField()
     category = serializers.ChoiceField(choices=["toll", "parking", "repair", "insurance", "other"])
@@ -54,16 +57,6 @@ class ExpenseRecordSerializer(serializers.Serializer):
 
     def validate_currency(self, value):
         return value.upper()
-
-
-class VehicleDocumentSerializer(serializers.Serializer):
-    id = serializers.IntegerField(read_only=True)
-    vehicle = serializers.IntegerField(source="vehicle_id", min_value=1)
-    document_type = serializers.ChoiceField(choices=["registration", "insurance", "inspection", "other"])
-    reference = serializers.CharField(max_length=200)
-    expires_on = serializers.DateField(required=False, allow_null=True)
-    notes = serializers.CharField(required=False, allow_blank=True)
-    created_at = serializers.DateTimeField(read_only=True)
 
 
 class DashboardVehiclesSerializer(serializers.Serializer):
@@ -80,8 +73,6 @@ class DashboardSummarySerializer(serializers.Serializer):
     vehicles = DashboardVehiclesSerializer()
     maintenance = DashboardMaintenanceSerializer()
     overdue_schedules = serializers.IntegerField()
-    overdue_documents = serializers.IntegerField()
-    expiring_documents = serializers.IntegerField()
 
 
 class CostReportItemSerializer(serializers.Serializer):
@@ -134,8 +125,6 @@ class FuelReportSerializer(serializers.Serializer):
 class ComplianceReportSerializer(serializers.Serializer):
     overdue_schedules = serializers.IntegerField()
     due_soon_schedules = serializers.IntegerField()
-    expired_documents = serializers.IntegerField()
-    expiring_documents = serializers.IntegerField()
 
 
 class ReportOverviewSerializer(serializers.Serializer):

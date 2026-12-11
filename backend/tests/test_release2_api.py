@@ -3,6 +3,142 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 
+def test_service_schedule_list_includes_vehicle_tracking_id(
+    api_client, manager, monkeypatch
+):
+    supabase = Mock()
+    supabase.select.return_value = [
+        {
+            "id": 31,
+            "vehicle_id": 8,
+            "vehicle": {"vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A"},
+            "service_type": "Oil change",
+            "interval_km": 10000,
+            "interval_months": None,
+            "next_due_km": 25000,
+            "next_due_date": None,
+            "is_active": True,
+            "notes": "",
+            "created_at": "2026-01-05T10:00:00Z",
+            "updated_at": "2026-01-05T10:00:00Z",
+        }
+    ]
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    response = api_client.get("/api/v1/service-schedules/")
+
+    assert response.status_code == 200
+    result = response.data["results"][0]
+    assert result["vehicle"] == 8
+    assert result["vehicle_code"] == "FC-5EF2A01B6588443D9D4A6AF7C2C0853A"
+    assert "vehicle:vehicles!" in supabase.select.call_args.args[2]["select"]
+
+
+def test_fuel_and_expense_lists_include_vehicle_tracking_id(
+    api_client, manager, monkeypatch
+):
+    vehicle = {"vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A"}
+    supabase = Mock()
+    supabase.select.side_effect = [
+        [
+            {
+                "id": 41,
+                "vehicle_id": 8,
+                "vehicle": vehicle,
+                "recorded_by": manager.id,
+                "recorded_on": "2026-01-05",
+                "odometer_km": 18500,
+                "quantity_litres": Decimal("20.000"),
+                "unit_price": Decimal("1.5000"),
+                "currency": "INR",
+                "fuel_type": "diesel",
+                "created_at": "2026-01-05T10:00:00Z",
+            }
+        ],
+        [
+            {
+                "id": 51,
+                "vehicle_id": 8,
+                "vehicle": vehicle,
+                "recorded_by": manager.id,
+                "incurred_on": "2026-01-06",
+                "category": "repair",
+                "description": "Brake pads",
+                "amount": Decimal("2500.00"),
+                "currency": "INR",
+                "created_at": "2026-01-06T10:00:00Z",
+            }
+        ],
+    ]
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    fuel_response = api_client.get("/api/v1/fuel-records/")
+    expense_response = api_client.get("/api/v1/expenses/")
+
+    assert fuel_response.status_code == 200
+    assert fuel_response.data["results"][0]["vehicle"] == 8
+    assert fuel_response.data["results"][0]["vehicle_code"] == vehicle["vehicle_code"]
+    assert expense_response.status_code == 200
+    assert expense_response.data["results"][0]["vehicle"] == 8
+    assert expense_response.data["results"][0]["vehicle_code"] == vehicle["vehicle_code"]
+    assert "vehicle:vehicles!" in supabase.select.call_args_list[0].args[2]["select"]
+    assert "vehicle:vehicles!" in supabase.select.call_args_list[1].args[2]["select"]
+
+
+def test_fuel_and_expense_lists_include_vehicle_tracking_id(
+    api_client, manager, monkeypatch
+):
+    vehicle = {"vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A"}
+    supabase = Mock()
+    supabase.select.side_effect = [
+        [
+            {
+                "id": 41,
+                "vehicle_id": 8,
+                "vehicle": vehicle,
+                "recorded_by": manager.id,
+                "recorded_on": "2026-01-05",
+                "odometer_km": 18500,
+                "quantity_litres": Decimal("20.000"),
+                "unit_price": Decimal("1.5000"),
+                "currency": "INR",
+                "fuel_type": "diesel",
+                "created_at": "2026-01-05T10:00:00Z",
+            }
+        ],
+        [
+            {
+                "id": 51,
+                "vehicle_id": 8,
+                "vehicle": vehicle,
+                "recorded_by": manager.id,
+                "incurred_on": "2026-01-06",
+                "category": "repair",
+                "description": "Brake pads",
+                "amount": Decimal("2500.00"),
+                "currency": "INR",
+                "created_at": "2026-01-06T10:00:00Z",
+            }
+        ],
+    ]
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    fuel_response = api_client.get("/api/v1/fuel-records/")
+    expense_response = api_client.get("/api/v1/expenses/")
+
+    assert fuel_response.status_code == 200
+    assert fuel_response.data["results"][0]["vehicle"] == 8
+    assert fuel_response.data["results"][0]["vehicle_code"] == vehicle["vehicle_code"]
+    assert expense_response.status_code == 200
+    assert expense_response.data["results"][0]["vehicle"] == 8
+    assert expense_response.data["results"][0]["vehicle_code"] == vehicle["vehicle_code"]
+    assert "vehicle:vehicles!" in supabase.select.call_args_list[0].args[2]["select"]
+    assert "vehicle:vehicles!" in supabase.select.call_args_list[1].args[2]["select"]
+
+
 def test_fuel_record_requires_positive_quantity(api_client, manager, monkeypatch):
     supabase = Mock()
     monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)

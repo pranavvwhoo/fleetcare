@@ -20,7 +20,6 @@ from apps.operations.serializers import (
     FuelRecordSerializer,
     ReportOverviewSerializer,
     ServiceScheduleSerializer,
-    VehicleDocumentSerializer,
 )
 
 CALENDAR_TIME_ZONE = ZoneInfo("Asia/Kolkata")
@@ -50,9 +49,14 @@ class ServiceScheduleViewSet(SupabaseViewSet):
     table = "service_schedules"
     serializer_class = ServiceScheduleSerializer
     permission_classes = [IsManagerOrReadOnly]
-    filterset_fields = ("vehicle_id", "is_active")
+    filterset_fields = ("vehicle_id", "is_active", "next_due_date")
     search_fields = ("service_type",)
     ordering_fields = ("next_due_date", "next_due_km", "created_at")
+    list_fields = (
+        "id,vehicle_id,vehicle:vehicles!service_schedules_vehicle_id_fkey(vehicle_code),"
+        "service_type,interval_km,interval_months,next_due_km,next_due_date,"
+        "is_active,notes,created_at,updated_at"
+    )
     http_method_names = ["get", "post", "patch", "head", "options"]
 
 
@@ -63,6 +67,11 @@ class FuelRecordViewSet(SupabaseViewSet):
     filterset_fields = ("vehicle_id", "currency", "recorded_on")
     search_fields = ("fuel_type",)
     ordering_fields = ("recorded_on", "quantity_litres", "unit_price", "odometer_km")
+    list_fields = (
+        "id,vehicle_id,vehicle:vehicles!fuel_records_vehicle_id_fkey(vehicle_code),"
+        "recorded_by,recorded_on,odometer_km,quantity_litres,unit_price,"
+        "currency,fuel_type,created_at"
+    )
     http_method_names = ["get", "post", "head", "options"]
 
     def prepare_create(self, values):
@@ -78,22 +87,16 @@ class ExpenseRecordViewSet(SupabaseViewSet):
     filterset_fields = ("vehicle_id", "category", "currency", "incurred_on")
     search_fields = ("description",)
     ordering_fields = ("incurred_on", "amount", "category")
+    list_fields = (
+        "id,vehicle_id,vehicle:vehicles!expenses_vehicle_id_fkey(vehicle_code),"
+        "recorded_by,incurred_on,category,description,amount,currency,created_at"
+    )
     http_method_names = ["get", "post", "head", "options"]
 
     def prepare_create(self, values):
         values["recorded_by"] = self.request.user.id
         values["currency"] = values["currency"].upper()
         return [values]
-
-
-class VehicleDocumentViewSet(SupabaseViewSet):
-    table = "vehicle_documents"
-    serializer_class = VehicleDocumentSerializer
-    permission_classes = [IsManagerOrReadOnly]
-    filterset_fields = ("vehicle_id", "document_type", "expires_on")
-    search_fields = ("reference",)
-    ordering_fields = ("expires_on", "created_at")
-    http_method_names = ["get", "post", "patch", "head", "options"]
 
 
 class DashboardView(APIView):

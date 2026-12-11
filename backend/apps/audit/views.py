@@ -22,3 +22,4 @@ class AuditLogViewSet(SupabaseViewSet):
     filterset_fields = ("actor_id", "action", "target_type", "target_id")
     search_fields = ("action", "target_type", "target_id")
     ordering_fields = ("created_at", "action")
+    list_fields = "id,actor_id,action,target_type,target_id,details,created_at"

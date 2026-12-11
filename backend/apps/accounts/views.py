@@ -16,6 +16,7 @@ class UserViewSet(SupabaseViewSet):
     filterset_fields = ("role", "is_active")
     search_fields = ("email", "first_name", "last_name")
     ordering_fields = ("email", "role", "created_at")
+    list_fields = "id,email,first_name,last_name,role,is_active,created_at"
     permission_classes = [IsAdmin]
     http_method_names = ["get", "post", "patch", "head", "options"]
 
@@ -113,6 +114,7 @@ class MechanicDirectoryViewSet(SupabaseViewSet):
     table = "profiles"
     search_fields = ("email", "first_name", "last_name")
     ordering_fields = ("email", "first_name", "last_name")
+    list_fields = "id,email,first_name,last_name"
     permission_classes = [IsManager]
     read_only = True
     http_method_names = ["get", "head", "options"]

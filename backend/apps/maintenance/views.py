@@ -25,6 +25,13 @@ class MaintenanceRequestViewSet(SupabaseViewSet):
     filterset_fields = ("status", "priority", "vehicle_id", "assigned_mechanic_id")
     search_fields = ("title", "description")
     ordering_fields = ("created_at", "updated_at", "scheduled_at", "priority", "status")
+    list_fields = (
+        "id,vehicle_id,vehicle:vehicles!maintenance_requests_vehicle_id_fkey("
+        "vehicle_code,registration_number),requester_id,assigned_mechanic_id,"
+        "assigned_mechanic:profiles!maintenance_requests_assigned_mechanic_id_fkey("
+        "first_name,last_name),title,description,priority,status,closure_reason,"
+        "scheduled_at,created_at,updated_at"
+    )
     http_method_names = ["get", "post", "head", "options"]
 
     def get_permissions(self):
@@ -175,6 +182,7 @@ class MaintenanceRecordViewSet(SupabaseViewSet):
     serializer_class = MaintenanceRecordSerializer
     permission_classes = [IsAuthenticated]
     read_only = True
-    filterset_fields = ("request_id", "currency")
+    filterset_fields = ("request_id", "currency", "completed_on")
     search_fields = ("service_details",)
     ordering_fields = ("completed_on", "cost_amount", "created_at")
+    list_fields = "id,request_id,service_details,completed_on,odometer_km,cost_amount,currency,created_at"

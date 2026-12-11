@@ -1,8 +1,8 @@
 # FleetCare Maintenance Calendar and Reports
 ## End-to-End Technical Implementation Report
 
-**Prepared:** 10 December 2026  
-**Scope:** Maintenance appointment scheduling, the maintenance calendar, fleet reports, the Supabase migration, and their deployment/verification status.
+**Prepared:** 11 December 2026
+**Scope:** Maintenance scheduling and calendar, fleet reports, query performance, server-side list filtering, dashboard behavior, UI updates, migrations, and deployment/verification status.
 
 ## 1. Executive summary
 
@@ -11,9 +11,11 @@ FleetCare has an end-to-end implementation for recording a maintenance appointme
 1. Timed maintenance appointments stored on `maintenance_requests.scheduled_at`.
 2. All-day due dates from active `service_schedules`.
 
-The reports page presents five report areas: operating costs, maintenance activity, fleet utilization, fuel usage, and service/document compliance. Its API aggregates report data through a Supabase PostgreSQL function and returns typed JSON through Django REST Framework (DRF).
+The reports page presents five report areas: operating costs, maintenance activity, fleet utilization, fuel usage, and service compliance. Its API aggregates report data through a Supabase PostgreSQL function and returns typed JSON through Django REST Framework (DRF).
 
-**Important deployment status:** the source migration exists, but its successful execution against the FleetCare Supabase project has not been observed or confirmed. The previously reported `maintenance_requests.scheduled_at does not exist` error is consistent with the production Supabase schema still lacking that column. Building or restarting Docker containers does not apply this SQL migration.
+List pages now combine debounced text search with server-side exact-match/date filters and pagination. The query-performance migration adds search and filter indexes and replaces the dashboard/report aggregation functions. The maintenance table has a fixed-width layout so long tracking IDs and action buttons no longer push columns off-screen.
+
+**Important deployment status:** the calendar/report and query-performance migration files exist, but successful execution against the FleetCare Supabase project has not been observed or confirmed. The previously reported `maintenance_requests.scheduled_at does not exist` error is consistent with the remote schema still lacking that column. Building or restarting Docker containers does not apply SQL migrations.
 
 ## 2. Scope and product behavior
 
@@ -25,6 +27,9 @@ The implementation adds:
 - A reports page reachable from the main navigation and dashboard shortcuts.
 - A report overview endpoint with optional date-range parameters.
 - An additive Supabase migration for the appointment timestamp, a supporting index, and the required scheduling/reporting functions.
+- A query-performance migration for trigram search, frequently used filter columns, and leaner dashboard/report aggregates.
+- Server-side list filters for vehicle/driver/assignment/maintenance/schedule/fuel/expense/account records, alongside debounced text search and page navigation.
+- A compact maintenance-table layout that keeps tracking IDs, dates, mechanic names, and quick actions within the available width.
 
 The selected calendar timezone is **Asia/Kolkata**. Appointment times are stored as timezone-aware instants (`timestamptz`) and rendered in that timezone. Service schedule due dates remain date-only and appear as all-day events.
 
@@ -122,7 +127,9 @@ where routine_schema = 'public'
 order by routine_name;
 ```
 
-As of this report, no successful SQL Editor result or post-migration schema check has been observed. Treat the live migration state as **unverified** until these checks return the expected column and both functions.
+After the calendar/report migration, apply [the query-performance migration](./supabase/migrations/20261211100000_fleetcare_query_performance.sql) once. It adds trigram indexes for search, targeted B-tree indexes for common filters, and replaces the dashboard/report aggregate functions. Do not rerun it if already applied.
+
+As of this report, no successful SQL Editor result or post-migration schema check has been observed for either migration. Treat the live migration state as **unverified** until the column, functions, and indexes are checked in the target project.
 
 ## 5. Maintenance scheduling workflow
 
@@ -220,7 +227,7 @@ The overview response contains five sections:
 | `maintenance` | Total requests, request counts by status, and completed maintenance cost by currency. | Request totals/status use `created_at` converted to Asia/Kolkata calendar date; completed costs use `completed_on`. |
 | `fleet` | Vehicle counts by status; assignment total, active assignment count, and assignment starts/ends in period. | Vehicle and total/active assignment counts are all-time. Period start/end counts use Asia/Kolkata dates. |
 | `fuel` | Fill count, litres, and spend grouped by currency. | Uses `recorded_on`. |
-| `compliance` | Overdue service schedules, schedules due in the next 30 days, expired documents, and documents expiring in the next 30 days. | Sliding current-date window; these are not filtered by the optional report date range. Overdue schedules include an expired due date **or** a due-kilometre threshold at/below the vehicle odometer. |
+| `compliance` | Overdue service schedules and schedules due in the next 30 days. | Sliding current-date window; these are not filtered by the optional report date range. Overdue schedules include an expired due date **or** a due-kilometre threshold at/below the vehicle odometer. |
 
 The frontend currently requests `/reports/overview/` without `start` or `end`, so its displayed costs, maintenance, fleet, and fuel figures are effectively unbounded/all-time totals; compliance remains a current-date, next-30-day view. Although the API and SQL function accept a date range, the current Reports page does not expose a date-range picker.
 
@@ -230,7 +237,7 @@ The Reports UI renders:
 - Maintenance requests by status and completed cost by currency.
 - Active assignment count, total vehicle count, assignment history count, period start/end counts, and a derived utilization percentage (`active assignments / active vehicles`, rounded to an integer; zero when no active vehicles exist).
 - Fuel volume, fill count, and spend by currency.
-- Overdue/upcoming service and expired/expiring document counts.
+- Overdue/upcoming service schedule counts.
 
 Initial loading uses report skeleton cards. Refreshing shows a loading indicator; request failures are displayed with a retry path rather than being presented as valid zero totals.
 
@@ -259,32 +266,71 @@ The implementation does not add hard deletes, alter maintenance status as part o
 | Regression tests | [`backend/tests/test_release2_api.py`](./backend/tests/test_release2_api.py), [`backend/tests/test_maintenance_api.py`](./backend/tests/test_maintenance_api.py) |
 | Setup, workflow, and operator instructions | [`README.md`](./README.md) |
 
-## 10. Tests and verification evidence
+## 10. Query performance, list filtering, and UI update
 
-The following focused API test command was run while preparing this report:
+### 10.1 Server-side filtering
 
-```powershell
-Push-Location backend
-python -m pytest -q tests/test_release2_api.py tests/test_maintenance_api.py
-Pop-Location
+The resource list toolbar exposes filters for common status, priority, and date fields. These are sent to the API with the active search term and page number; filtering is performed by Supabase/PostgREST, not by filtering only the current page in React. Changing a filter returns the list to page 1. Text search remains debounced.
+
+Examples:
+
+```http
+GET /api/v1/maintenance-requests/?status=in_progress&priority=urgent&page=1&page_size=25
+GET /api/v1/assignments/?assignment_status=active
+GET /api/v1/expenses/?category=repair&incurred_on=2026-12-10
 ```
 
-**Result: 15 passed.** The relevant tests cover:
+`assignment_status` maps to the nullable `ended_at` column: `active` uses `is.null`, and `ended` uses `not.is.null`. Invalid values receive a validation error. Date filters use exact ISO date values (`YYYY-MM-DD`). The API only forwards allowed filter fields configured by each viewset.
 
-- Scheduling with a timezone-aware future datetime and forwarding the authenticated token to the scheduling RPC.
-- Rejecting a missing timezone offset and past appointment time before the RPC is called.
-- Rejecting a Mechanic’s attempt to schedule.
-- Combining a timed maintenance event and an all-day service due event in the calendar response.
-- Converting the requested calendar date range to Asia/Kolkata bounds.
-- Rejecting missing, reversed, and overlong calendar date ranges without making Supabase reads.
-- Returning every report overview section and passing date filters to the RPC.
-- Rejecting invalid report date order before the RPC and denying Mechanic access.
+Filter controls are provided for vehicle status; driver active state/licence expiry; assignment state; maintenance status/priority; service-record completion date; service-schedule active state/due date; fuel date; expense category/date; and user role/account state. Backend-supported filters that do not have a practical fixed option list remain available to API clients.
 
-Earlier project validation also reported a broader backend test pass, Django system/migration checks, and successful frontend lint/build. Those are historical results from the implementation work; this report’s focused test result is the fresh test evidence above.
+### 10.2 Query and dashboard changes
+
+- Paginated list reads request one extra row to establish whether a next page exists; they avoid exact total counts. The response preserves `next`/`previous` and returns `count: null`.
+- Resource list queries select only the fields needed by their tables instead of fetching full records.
+- `20261211100000_fleetcare_query_performance.sql` adds trigram indexes for substring search and B-tree indexes for the newly surfaced common filters. Existing schema indexes are reused where they already cover status/date queries.
+- Dashboard KPI cards navigate to their corresponding resource pages and the dashboard displays the last successful refresh time.
+- Documents were removed from the active navigation, API route, dashboard alerts, and report metrics because the current feature does not store uploaded files. The underlying table and its historical data were not dropped.
+
+The indexes and aggregate functions are intended to improve common access paths, but no production query plan or measured latency result is claimed. Verify with representative authenticated requests and `EXPLAIN (ANALYZE, BUFFERS)` after the migration is applied.
+
+### 10.3 Maintenance table layout
+
+The maintenance and assignment lists use fixed layouts with bounded column proportions. Long vehicle tracking codes are shortened visually with the complete value exposed in the element title/accessible label; action buttons wrap within their column. Loaded tables now size to their rows instead of retaining a large empty minimum-height area.
+
+The Service Schedules, Fuel, and Expenses create forms use the debounced searchable vehicle picker, displaying tracking IDs and registration details instead of asking users to enter a database ID. Fuel selection includes active/inactive vehicles but excludes retired vehicles, matching the database fuel constraint; expenses allow retired vehicles for historical records. All three lists display tracking IDs while the API retains the numeric `vehicle` foreign key for compatibility.
+
+The focused backend tests verify assignment-state filter translation and tracking-ID serialization for schedule, fuel, and expense lists. Frontend lint and production build pass; Vite still emits its existing advisory that the minified JavaScript bundle exceeds 500 kB.
+
+### 10.4 Deployment checklist
+
+1. Confirm whether the calendar/report migration has been applied; apply it only if absent.
+2. Apply the query-performance migration once, after its prerequisite schema migration.
+3. Confirm expected indexes/functions in Supabase; do not infer migration application from Docker container status.
+4. Verify filtered list requests and authenticated maintenance/report calls against the live project.
+5. Capture representative query plans before claiming measured performance improvement.
+
+## 11. Tests and verification evidence
+
+The following focused API test command was run after adding the list filters:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest backend\tests\test_fleet_api.py backend\tests\test_release2_api.py
+```
+
+**Result: 21 passed.** This includes tests that confirm active assignments use `ended_at=is.null`, ended assignments use `ended_at=not.is.null`, unsupported assignment filter values are rejected before querying Supabase, and service schedule, fuel, and expense lists include each vehicle's tracking ID.
+
+Frontend verification after the UI changes:
+
+- `npm.cmd run lint` — passed.
+- `npm.cmd run build` — passed; Vite reports the existing advisory that the minified JavaScript bundle exceeds 500 kB.
+- `git diff --check` — passed after final documentation updates.
+
+Earlier project validation recorded 39 passing backend tests plus Django system/migration checks; that result predates the latest filter changes. The focused run above is the fresh backend evidence for this update.
 
 Live Supabase SQL execution, Auth sign-in, RLS behavior against the real project, and authenticated browser workflows have **not** been verified by the focused mocked API tests.
 
-## 11. Deployment and operational runbook
+## 12. Deployment and operational runbook
 
 ### 11.1 Apply the remote migration
 
@@ -326,9 +372,25 @@ An unauthenticated request to protected API endpoints should not be treated as a
 - Docker containers were rebuilt and recreated. A subsequent health check observed both containers `Up`, with the frontend root and Django schema endpoints returning `200`.
 - No live authenticated calendar/report call against Supabase is claimed as complete here.
 
-## 12. Outstanding work and acceptance checklist
+## 13. Follow-up: query performance, dashboard, and document scope
+
+The follow-up implementation adds [`20261211100000_fleetcare_query_performance.sql`](./supabase/migrations/20261211100000_fleetcare_query_performance.sql). Apply it once after the calendar/reports migration in the same Supabase project. It:
+
+- Adds `pg_trgm` GIN indexes for text columns used by FleetCare's `ILIKE` list searches, plus date and B-tree indexes for common driver, account, assignment, maintenance, and expense filters.
+- Replaces the dashboard aggregate so vehicle and maintenance status counts are grouped in one scan per table. It removes the two document expiry scans.
+- Replaces the report overview so maintenance request statuses, vehicle states, assignments, and fuel totals are aggregated in groups rather than repeatedly counted per status/state. Date filtering for request and assignment timestamps uses inclusive Asia/Kolkata day boundaries expressed as timestamp ranges, allowing B-tree date indexes to be considered by PostgreSQL.
+- Removes vehicle-document metrics from report compliance. It does **not** drop the `vehicle_documents` table or delete any records.
+
+DRF list endpoints now select only fields required by their serializers and request `page_size + 1` rows instead of requesting Supabase's exact `COUNT(*)`. The additional row determines whether a next page exists. The response retains `next`/`previous`, but `count` is now `null` because an exact total is intentionally not computed. The React resource tables expose Previous/Next controls and cache each page for 20 seconds. Search still uses the shared debounce and aborts superseded requests.
+
+The maintenance list now embeds vehicle tracking information and mechanic profile names for users permitted by Supabase RLS. Its columns show **Vehicle tracking ID** and **Mechanic name** rather than internal numeric/UUID fields. The dashboard KPI cards now navigate to the corresponding list, show the last successful refresh time, and document alerts were replaced by maintenance attention. The Documents navigation, form, API route, dashboard/document alert, and report document metrics have been removed from the active product surface because file uploads are not implemented. Existing schema/table records are preserved; no destructive database change is part of this work.
+
+The current UI still does not expose a report date-range picker. The API accepts optional `start` and `end` dates.
+
+## 14. Outstanding work and acceptance checklist
 
 - [ ] Apply the Supabase SQL migration to the correct project.
+- [ ] Apply the query-performance follow-up migration after the calendar/reports migration.
 - [ ] Confirm `public.maintenance_requests.scheduled_at` exists and is nullable.
 - [ ] Confirm both new SQL functions exist and are executable by `authenticated`.
 - [ ] Sign in as Admin or Fleet Manager; schedule and reschedule a future request.
@@ -337,9 +399,11 @@ An unauthenticated request to protected API endpoints should not be treated as a
 - [ ] Verify active service schedule due dates appear as all-day calendar events.
 - [ ] Verify RLS behavior for Admin, Fleet Manager, Viewer, and Mechanic.
 - [ ] Verify report values with known sample records and ensure totals stay grouped by currency.
+- [ ] Confirm trigram indexes exist and inspect `EXPLAIN (ANALYZE, BUFFERS)` on representative list and report queries in the project.
+- [ ] Verify list filters against Supabase for each role and confirm the new indexes are used where appropriate.
 - [ ] Decide whether the Reports page should add date-range controls; the API supports optional dates, but the current UI does not expose them.
 - [ ] Capture screenshots and live test evidence for the academic project report/demo.
 
-## 13. Out of scope
+## 15. Out of scope
 
-This implementation does not add calendar invitations, email/SMS reminders, Celery/Redis scheduling, PDF/CSV export, GPS tracking, predictive maintenance, or a date-range filter UI for Reports.
+This implementation does not add calendar invitations, email/SMS reminders, Celery/Redis scheduling, in-app PDF/CSV export, GPS tracking, predictive maintenance, or a date-range filter UI for Reports.

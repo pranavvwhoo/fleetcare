@@ -72,17 +72,14 @@ def test_user_management_is_admin_only_and_password_is_required(
 def test_manager_can_search_active_mechanics(api_client, manager, monkeypatch):
     supabase = Mock()
     mechanic_id = "00000000-0000-4000-8000-000000000004"
-    supabase.select.return_value = (
-        [
-            {
-                "id": mechanic_id,
-                "email": "lee@fleetcare.test",
-                "first_name": "Lee",
-                "last_name": "Mechanic",
-            }
-        ],
-        {"content-range": "0-0/1"},
-    )
+    supabase.select.return_value = [
+        {
+            "id": mechanic_id,
+            "email": "lee@fleetcare.test",
+            "first_name": "Lee",
+            "last_name": "Mechanic",
+        }
+    ]
     monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
     api_client.force_authenticate(manager, token="manager-access-token")
 
@@ -107,6 +104,7 @@ def test_manager_can_search_active_mechanics(api_client, manager, monkeypatch):
     assert params["or"] == (
         "(email.ilike.*lee*,first_name.ilike.*lee*,last_name.ilike.*lee*)"
     )
+    assert params["limit"] == "21"
 
 
 def test_non_managers_cannot_search_mechanics(api_client, viewer, monkeypatch):

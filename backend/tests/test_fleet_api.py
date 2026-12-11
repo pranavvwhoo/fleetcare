@@ -1,5 +1,7 @@
 from unittest.mock import Mock
 
+import pytest
+
 from apps.common.supabase import SupabaseAPIError
 
 
@@ -54,22 +56,19 @@ def test_vehicle_registration_is_normalized_before_supabase_insert(
 
 def test_vehicle_search_includes_generated_tracking_code(api_client, manager, monkeypatch):
     supabase = Mock()
-    supabase.select.return_value = (
-        [
-            {
-                "id": 12,
-                "vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A",
-                "registration_number": "FC-100",
-                "make": "Example",
-                "model": "Van",
-                "year": 2022,
-                "vin": "",
-                "odometer_km": 0,
-                "status": "active",
-            }
-        ],
-        {"Content-Range": "0-0/1"},
-    )
+    supabase.select.return_value = [
+        {
+            "id": 12,
+            "vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A",
+            "registration_number": "FC-100",
+            "make": "Example",
+            "model": "Van",
+            "year": 2022,
+            "vin": "",
+            "odometer_km": 0,
+            "status": "active",
+        }
+    ]
     monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
     api_client.force_authenticate(manager, token="user-access-token")
 
@@ -79,11 +78,13 @@ def test_vehicle_search_includes_generated_tracking_code(api_client, manager, mo
     assert response.data["results"][0]["vehicle_code"] == "FC-5EF2A01B6588443D9D4A6AF7C2C0853A"
     params = supabase.select.call_args.args[2]
     assert "vehicle_code.ilike.*FC-5EF2*" in params["or"]
+    assert params["limit"] == "26"
+    assert response.data["count"] is None
 
 
 def test_vehicle_include_inactive_filter_excludes_retired(api_client, manager, monkeypatch):
     supabase = Mock()
-    supabase.select.return_value = ([], {"Content-Range": "*/0"})
+    supabase.select.return_value = []
     monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
     api_client.force_authenticate(manager, token="user-access-token")
 
@@ -91,6 +92,42 @@ def test_vehicle_include_inactive_filter_excludes_retired(api_client, manager, m
 
     assert response.status_code == 200
     assert supabase.select.call_args.args[2]["status"] == "neq.retired"
+
+
+def test_list_uses_lookahead_for_fast_pagination_without_exact_count(
+    api_client, manager, monkeypatch
+):
+    supabase = Mock()
+    supabase.select.return_value = [
+        {
+            "id": index,
+            "vehicle_code": f"FC-{index}",
+            "registration_number": f"REG-{index}",
+            "make": "Example",
+            "model": "Van",
+            "year": 2022,
+            "vin": "",
+            "odometer_km": 0,
+            "status": "active",
+        }
+        for index in range(1, 27)
+    ]
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    response = api_client.get("/api/v1/vehicles/?page=2&page_size=25")
+
+    assert response.status_code == 200
+    assert response.data["count"] is None
+    assert response.data["next"] == 3
+    assert response.data["previous"] == 1
+    assert len(response.data["results"]) == 25
+    assert response.data["results"][0]["id"] == 1
+    params = supabase.select.call_args.args[2]
+    assert params["limit"] == "26"
+    assert params["offset"] == "25"
+    assert params["order"] == "id.desc"
+    assert supabase.select.call_args.kwargs == {}
 
 
 def test_viewer_cannot_create_vehicle(api_client, viewer, monkeypatch):
@@ -164,29 +201,26 @@ def test_assignment_list_includes_vehicle_tracking_code_and_driver_name(
     api_client, manager, monkeypatch
 ):
     supabase = Mock()
-    supabase.select.return_value = (
-        [
-            {
-                "id": 17,
-                "vehicle_id": 8,
-                "driver_id": 9,
-                "assigned_by": manager.id,
-                "started_at": "2026-01-05T10:00:00Z",
-                "ended_at": None,
-                "odometer_out_km": 100,
-                "odometer_in_km": None,
-                "notes": "",
-                "created_at": "2026-01-05T10:00:00Z",
-                "vehicle": {
-                    "id": 8,
-                    "vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A",
-                    "registration_number": "FC-100",
-                },
-                "driver": {"id": 9, "first_name": "Asha", "last_name": "Shah"},
-            }
-        ],
-        {"Content-Range": "0-0/1"},
-    )
+    supabase.select.return_value = [
+        {
+            "id": 17,
+            "vehicle_id": 8,
+            "driver_id": 9,
+            "assigned_by": manager.id,
+            "started_at": "2026-01-05T10:00:00Z",
+            "ended_at": None,
+            "odometer_out_km": 100,
+            "odometer_in_km": None,
+            "notes": "",
+            "created_at": "2026-01-05T10:00:00Z",
+            "vehicle": {
+                "id": 8,
+                "vehicle_code": "FC-5EF2A01B6588443D9D4A6AF7C2C0853A",
+                "registration_number": "FC-100",
+            },
+            "driver": {"id": 9, "first_name": "Asha", "last_name": "Shah"},
+        }
+    ]
     monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
     api_client.force_authenticate(manager, token="user-access-token")
 
@@ -198,3 +232,36 @@ def test_assignment_list_includes_vehicle_tracking_code_and_driver_name(
     assert result["vehicle_registration"] == "FC-100"
     assert result["driver_name"] == "Asha Shah"
     assert "vehicle:vehicles" in supabase.select.call_args.args[2]["select"]
+
+
+@pytest.mark.parametrize(
+    ("assignment_status", "expected_filter"),
+    [("active", "is.null"), ("ended", "not.is.null")],
+)
+def test_assignment_status_filter_uses_null_operators(
+    api_client, manager, monkeypatch, assignment_status, expected_filter
+):
+    supabase = Mock()
+    supabase.select.return_value = []
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    response = api_client.get(
+        f"/api/v1/assignments/?assignment_status={assignment_status}"
+    )
+
+    assert response.status_code == 200
+    assert supabase.select.call_args.args[2]["ended_at"] == expected_filter
+
+
+def test_assignment_status_filter_rejects_unknown_value(
+    api_client, manager, monkeypatch
+):
+    supabase = Mock()
+    monkeypatch.setattr("apps.common.views.SupabaseClient", lambda: supabase)
+    api_client.force_authenticate(manager, token="user-access-token")
+
+    response = api_client.get("/api/v1/assignments/?assignment_status=pending")
+
+    assert response.status_code == 400
+    supabase.select.assert_not_called()

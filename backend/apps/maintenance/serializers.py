@@ -4,8 +4,11 @@ from rest_framework import serializers
 class MaintenanceRequestSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
     vehicle = serializers.IntegerField(source="vehicle_id", min_value=1)
+    vehicle_code = serializers.SerializerMethodField()
+    vehicle_registration = serializers.SerializerMethodField()
     requester_id = serializers.UUIDField(read_only=True)
     assigned_mechanic_id = serializers.UUIDField(read_only=True, allow_null=True)
+    mechanic_name = serializers.SerializerMethodField()
     title = serializers.CharField(max_length=160)
     description = serializers.CharField()
     priority = serializers.ChoiceField(
@@ -16,6 +19,26 @@ class MaintenanceRequestSerializer(serializers.Serializer):
     scheduled_at = serializers.DateTimeField(read_only=True, allow_null=True)
     created_at = serializers.DateTimeField(read_only=True)
     updated_at = serializers.DateTimeField(read_only=True)
+
+    @staticmethod
+    def get_vehicle_code(obj):
+        vehicle = obj.get("vehicle")
+        return vehicle.get("vehicle_code") if isinstance(vehicle, dict) else None
+
+    @staticmethod
+    def get_vehicle_registration(obj):
+        vehicle = obj.get("vehicle")
+        return vehicle.get("registration_number") if isinstance(vehicle, dict) else None
+
+    @staticmethod
+    def get_mechanic_name(obj):
+        mechanic = obj.get("assigned_mechanic")
+        if not isinstance(mechanic, dict):
+            return None
+        name = " ".join(
+            part for part in (mechanic.get("first_name", ""), mechanic.get("last_name", "")) if part
+        )
+        return name or None
 
 
 class ScheduleMaintenanceSerializer(serializers.Serializer):

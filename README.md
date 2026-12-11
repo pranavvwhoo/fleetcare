@@ -14,7 +14,7 @@ FleetCare is an original college project for vehicle maintenance and fleet manag
 ## Implemented scope
 
 - **MVP:** accounts and role permissions; vehicles and drivers; assignment history; maintenance requests, explicit status actions, completion records and status history; dashboard; audit log; tests.
-- **Release 2:** service schedules and overdue indicators; scheduled maintenance appointments and a calendar; fuel and expense records; vehicle document expiry tracking; cost, maintenance, utilization, fuel and compliance reports.
+- **Release 2:** service schedules and overdue indicators; scheduled maintenance appointments and a calendar; fuel and expense records; cost, maintenance, utilization, fuel and service-compliance reports.
 - **Not in scope:** Celery/Redis reminders, PDF/CSV exports, GPS, or predictive maintenance.
 
 The project is single-organization, uses kilometres, and stores a three-letter currency code per monetary record. Cost reports keep currencies separate. Mechanics are FleetCare users with the `mechanic` role.
@@ -36,7 +36,9 @@ In the Supabase Dashboard, open **SQL Editor**, create a query, paste the conten
 
 If that initial migration has already been applied, do not run it again. Apply [the vehicle tracking-code migration](supabase/migrations/20261210135000_vehicle_tracking_code.sql) once instead. It backfills existing vehicles and makes new tracking codes database-generated.
 
-After the initial and vehicle tracking-code migrations are in place, apply [the maintenance calendar and reports migration](supabase/migrations/20261210150000_maintenance_calendar_and_reports.sql) once. It adds the optional maintenance appointment timestamp, a manager-checked scheduling function, and an RLS-aware report overview function. Do not rerun an already-applied migration.
+After the initial and vehicle tracking-code migrations are in place, apply [the maintenance calendar and reports migration](supabase/migrations/20261210150000_maintenance_calendar_and_reports.sql) once. It adds the optional maintenance appointment timestamp, a manager-checked scheduling function, and an RLS-aware report overview function.
+
+Then apply [the query performance migration](supabase/migrations/20261211100000_fleetcare_query_performance.sql) once. It adds trigram search indexes and targeted filter indexes, simplifies dashboard/report aggregation, and removes document-expiry counts from the active dashboard/report functions. Do not rerun an already-applied migration.
 
 This schema setup is separate from application connectivity: publishable keys cannot create database tables. Using the Dashboard SQL Editor avoids a direct Postgres connection string. A CLI workflow is also possible, but `supabase db push` requires the Supabase CLI to be linked to the project and database credentials locally; never put the database password in `.env` for this app or share it in chat.
 
@@ -159,9 +161,10 @@ The SQL migration is the source of truth for Supabase tables and constraints:
 - `profiles` links a Supabase Auth user to a FleetCare role.
 - `vehicles` have an internal numeric primary key for foreign keys and a separate, immutable `vehicle_code` (`FC-` plus a random UUID) for display/search. The database generates the code; it is not a GPS tracker.
 - `vehicles` and `drivers` have one-to-many relationships with `vehicle_assignments`; each assignment links one vehicle to one driver and preserves history.
-- `vehicles` has many `maintenance_requests`, `service_schedules`, `fuel_records`, `expenses`, and `vehicle_documents`.
+- `vehicles` has many `maintenance_requests`, `service_schedules`, `fuel_records`, and `expenses`.
 - A maintenance request belongs to a vehicle and requester, may reference an assigned mechanic and an optional `scheduled_at` appointment time, and has append-only `maintenance_status_history` rows. It can have one protected `maintenance_record`.
 - `audit_logs` records an actor, action, target, details, and timestamp.
+- The initial schema includes a `vehicle_documents` metadata table, but FleetCare does not upload or store document files. The Documents UI/API and its alerts have been removed from the active product scope; the table and any existing rows are intentionally retained rather than dropped.
 
 History-bearing foreign keys use restrictive deletion behavior. Retire/deactivate records rather than deleting operational history. Registration numbers and licence numbers are normalized; database indexes and triggers enforce uniqueness and odometer monotonicity. Monetary values use PostgreSQL `numeric` and Python `Decimal`.
 
@@ -179,13 +182,15 @@ All application endpoints use `/api/v1/`. Sign-in and token refresh are handled 
 | `/maintenance-requests/` | Create/list requests and inspect request details/history |
 | `/maintenance-requests/{id}/approve/`, `/assign/`, `/schedule/`, `/start/`, `/reject/`, `/cancel/`, `/complete/` | Explicit maintenance workflow actions |
 | `/maintenance-records/` | Completed service history |
-| `/service-schedules/`, `/fuel-records/`, `/expenses/`, `/vehicle-documents/` | Release 2 records |
+| `/service-schedules/`, `/fuel-records/`, `/expenses/` | Release 2 records |
 | `/dashboard/summary/`, `/maintenance-calendar/events/` | Dashboard and calendar appointments/service due dates; calendar takes required `start` and `end` dates |
 | `/reports/overview/`, `/reports/costs/` | Maintenance, fleet utilization, fuel, compliance and currency-separated cost reports |
 | `/audit-logs/` | Authorized audit history |
 | `/api/schema/`, `/api/docs/` | OpenAPI schema and Swagger UI |
 
-List endpoints support page-number pagination (`page`, `page_size`, maximum 100), `search`, supported filters, and `ordering`. No hard-delete API is exposed. Status changes use explicit workflow endpoints; generic maintenance status updates are not available.
+List endpoints support page-number pagination (`page`, `page_size`, maximum 100), `search`, supported filters, and `ordering`. They fetch one extra row to determine whether another page exists rather than running a potentially expensive exact `COUNT(*)`; `count` is `null`, while `next`/`previous` remain available. Search uses trigram indexes after the query performance migration is applied. Resource pages expose server-side status, priority, category, active-state, and date filters where applicable. For example, `GET /api/v1/maintenance-requests/?status=in_progress&priority=urgent` filters requests; `GET /api/v1/assignments/?assignment_status=active` returns active assignments. Service Schedules, Fuel, and Expenses forms use a debounced searchable vehicle picker; their lists display tracking IDs while the API retains the numeric vehicle foreign key. No hard-delete API is exposed. Status changes use explicit workflow endpoints; generic maintenance status updates are not available.
+
+The current implementation and migration verification checklist are documented in [the end-to-end technical report](MAINTENANCE_CALENDAR_REPORTS_MIGRATION_SUMMARY.md) and its [PDF version](MAINTENANCE_CALENDAR_REPORTS_MIGRATION_SUMMARY.pdf).
 
 `GET /api/v1/vehicles/?include_inactive=true` returns active and inactive vehicles, excluding retired ones, for maintenance request selection.
 
@@ -201,7 +206,7 @@ Submitted, approved, or assigned requests may be rejected or cancelled with a no
 2. **Create fleet records (Admin or Fleet Manager).** Open **Vehicles > Add Vehicle** and enter its registration, make, model, year, and current odometer. Save it; FleetCare assigns an immutable `FC-...` tracking code. Open **Drivers > Add Driver** and enter the driver's details, licence number, and a future licence expiry date.
 3. **Assign a driver to a vehicle.** Open **Assignments > Add Assignment**. Type a tracking code or registration into the vehicle selector and a name/licence into the driver selector; results are searched after a short debounce. Choose both results, enter the odometer-out reading, and save. The form submits the internal IDs behind the selected labels. A vehicle and a driver can each have only one active assignment; the API/database remain authoritative if another manager creates a conflicting assignment at the same time. Use **End assignment** later and enter the return odometer; the historical row remains visible.
 4. **Run a maintenance workflow (Admin/Fleet Manager, then Mechanic).** In **Maintenance**, search for a vehicle by tracking code or registration; the selector is debounced and allows inactive vehicles but excludes retired ones. Create the request. A manager can approve it, search for and select an active Mechanic by name or email, and schedule or reschedule the appointment. Mechanic search is debounced and served by the manager-only `/api/v1/mechanics/` endpoint. Appointment times use Asia/Kolkata. Open **Maintenance calendar** to see timed appointments alongside date-only service schedule due dates. The Mechanic signs in, opens the request, selects **Start work**, and later **Complete** with service details, completion date, odometer, cost, and currency. Managers can also reject/cancel where allowed; those actions require a reason. Check **Service history** for completed records.
-5. **Use Release 2 operations (Admin or Fleet Manager).** Add a **Schedule** with service intervals and due date/odometer; record **Fuel** purchases and **Expenses** against vehicles; add **Documents** with expiry dates. **Reports** shows operating costs by currency, maintenance status and completion costs, fleet assignments/utilization, fuel volume/spend, and overdue/expiring items. **Overview** provides fleet and maintenance totals. Record odometer values accurately; they cannot move backwards.
+5. **Use Release 2 operations (Admin or Fleet Manager).** Add a **Schedule** with service intervals and due date/odometer; record **Fuel** purchases and **Expenses** against vehicles. **Reports** shows operating costs by currency, maintenance status and completion costs, fleet assignments/utilization, fuel volume/spend, and service schedule compliance. **Overview** provides fleet and maintenance totals. Record odometer values accurately; they cannot move backwards.
 6. **Manage users and review changes (Admin).** Open **Team access** to create accounts and select their roles. Test each role by signing out and signing in with that account: Mechanics see their maintenance workflow, Viewers have read-only access, and managers can perform operational work. Open **Audit trail** to inspect important changes.
 
 If a form fails, read its validation message first. Common causes are a duplicate registration/licence, an inactive vehicle or driver, an expired licence, an odometer reading below the last recorded value, or a role that lacks permission. The interface hides actions a role cannot use, and the API/RLS checks access independently.

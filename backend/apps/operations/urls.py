@@ -9,14 +9,12 @@ from apps.operations.views import (
     MaintenanceCalendarEventsView,
     ReportOverviewView,
     ServiceScheduleViewSet,
-    VehicleDocumentViewSet,
 )
 
 router = DefaultRouter()
 router.register("service-schedules", ServiceScheduleViewSet, basename="service-schedule")
 router.register("fuel-records", FuelRecordViewSet, basename="fuel-record")
 router.register("expenses", ExpenseRecordViewSet, basename="expense")
-router.register("vehicle-documents", VehicleDocumentViewSet, basename="vehicle-document")
 
 urlpatterns = [
     path("dashboard/summary/", DashboardView.as_view(), name="dashboard-summary"),

@@ -942,26 +942,37 @@
 
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 13px;
 }
 
 .metric-card {
+  display: block;
+  width: 100%;
   position: relative;
   min-height: 146px;
   padding: 17px 18px 15px;
   overflow: hidden;
   border: 1px solid #e8ede5;
   border-radius: 16px;
+  color: inherit;
   background: #fff;
   box-shadow: 0 4px 16px #1e352508;
   animation: rise-in .45s calc(.08s + var(--card-index, 0) * .07s) both;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
   transition: transform .2s ease, box-shadow .2s ease;
 }
 
 .metric-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 12px 25px #1e352510;
+}
+
+.metric-card:focus-visible {
+  outline: 3px solid #93b876;
+  outline-offset: 3px;
 }
 
 .metric-card::after {
@@ -1496,9 +1507,64 @@
   color: #a4afa5;
 }
 
+.resource-controls {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filter-control {
+  display: flex;
+  min-width: 0;
+  height: 37px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid #e4eae1;
+  border-radius: 10px;
+  color: #748278;
+  background: #fbfcfa;
+  font-size: 9px;
+}
+
+.filter-control > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.filter-control select,
+.filter-control input {
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  color: #314238;
+  background: transparent;
+  font: inherit;
+  font-size: 9px;
+}
+
+.filter-control select {
+  max-width: 145px;
+}
+
+.filter-control input[type="date"] {
+  width: 125px;
+}
+
+.filter-control:focus-within {
+  border-color: #9dbb87;
+  background: #fff;
+  box-shadow: 0 0 0 3px #a5c38b24;
+}
+
 .search-control {
   display: flex;
   width: min(300px, 45%);
+  flex: 0 1 300px;
   height: 37px;
   align-items: center;
   gap: 8px;
@@ -1555,6 +1621,51 @@
   box-shadow: 0 8px 25px #1c302108;
 }
 
+.table-card-populated {
+  min-height: 0;
+}
+
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #e7ece5;
+  border-top: 0;
+  border-radius: 0 0 14px 14px;
+  color: #849087;
+  background: #fff;
+  font-size: 10px;
+}
+
+.table-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+
+.table-pagination button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid #e2e9df;
+  border-radius: 8px;
+  color: #465e4a;
+  background: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.table-pagination button:hover:not(:disabled) {
+  border-color: #9cb98a;
+  background: #f5f8f2;
+}
+
+.table-pagination button:disabled {
+  color: #b6beb7;
+  cursor: not-allowed;
+}
+
 .table-progress {
   position: relative;
   z-index: 1;
@@ -1581,6 +1692,116 @@ table {
   border-collapse: collapse;
   white-space: nowrap;
 }
+
+.maintenance-table {
+  table-layout: fixed;
+  white-space: normal;
+}
+
+.maintenance-table th,
+.maintenance-table td {
+  padding-right: 9px;
+  padding-left: 9px;
+}
+
+.maintenance-table th:nth-child(1),
+.maintenance-table td:nth-child(1) { width: 17%; }
+
+.maintenance-table th:nth-child(2),
+.maintenance-table td:nth-child(2) { width: 14%; }
+
+.maintenance-table th:nth-child(3),
+.maintenance-table td:nth-child(3) { width: 7%; }
+
+.maintenance-table th:nth-child(4),
+.maintenance-table td:nth-child(4) { width: 9%; }
+
+.maintenance-table th:nth-child(5),
+.maintenance-table td:nth-child(5) { width: 16%; }
+
+.maintenance-table th:nth-child(6),
+.maintenance-table td:nth-child(6) { width: 11%; }
+
+.maintenance-table th:nth-child(7),
+.maintenance-table td:nth-child(7) { width: 11%; }
+
+.maintenance-table th:nth-child(8),
+.maintenance-table td:nth-child(8) { width: 15%; }
+
+.maintenance-table td {
+  overflow-wrap: anywhere;
+}
+
+.maintenance-table td:first-child .cell-primary {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assignment-table,
+.service-schedules-table {
+  table-layout: fixed;
+  white-space: normal;
+}
+
+.assignment-table th,
+.assignment-table td,
+.service-schedules-table th,
+.service-schedules-table td {
+  padding-right: 9px;
+  padding-left: 9px;
+}
+
+.assignment-table th:nth-child(1),
+.assignment-table td:nth-child(1) { width: 18%; }
+
+.assignment-table th:nth-child(2),
+.assignment-table td:nth-child(2) { width: 12%; }
+
+.assignment-table th:nth-child(3),
+.assignment-table td:nth-child(3) { width: 12%; }
+
+.assignment-table th:nth-child(4),
+.assignment-table td:nth-child(4),
+.assignment-table th:nth-child(5),
+.assignment-table td:nth-child(5) { width: 14%; }
+
+.assignment-table th:nth-child(6),
+.assignment-table td:nth-child(6),
+.assignment-table th:nth-child(7),
+.assignment-table td:nth-child(7) { width: 9%; }
+
+.assignment-table th:nth-child(8),
+.assignment-table td:nth-child(8) { width: 12%; }
+
+.assignment-table td:first-child .cell-primary,
+.service-schedules-table td:first-child .cell-primary {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assignment-table td,
+.service-schedules-table td {
+  overflow-wrap: anywhere;
+}
+
+.service-schedules-table th:nth-child(1),
+.service-schedules-table td:nth-child(1) { width: 27%; }
+
+.service-schedules-table th:nth-child(2),
+.service-schedules-table td:nth-child(2) { width: 26%; }
+
+.service-schedules-table th:nth-child(3),
+.service-schedules-table td:nth-child(3) { width: 14%; }
+
+.service-schedules-table th:nth-child(4),
+.service-schedules-table td:nth-child(4) { width: 20%; }
+
+.service-schedules-table th:nth-child(5),
+.service-schedules-table td:nth-child(5) { width: 13%; }
 
 th {
   padding: 13px 16px;
@@ -1693,6 +1914,16 @@ tbody tr:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
+}
+
+.maintenance-table .row-actions {
+  gap: 5px;
+}
+
+.maintenance-table .row-action-button {
+  min-height: 27px;
+  padding: 0 7px;
+  font-size: 8px;
 }
 
 .row-action-button {
@@ -2939,6 +3170,14 @@ tbody tr:hover {
     padding-left: 24px;
   }
 
+  .assignment-table {
+    min-width: 900px;
+  }
+
+  .service-schedules-table {
+    min-width: 720px;
+  }
+
   .metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -3322,12 +3561,27 @@ tbody tr:hover {
 
   .resource-toolbar {
     align-items: flex-start;
-    flex-direction: column-reverse;
+    flex-direction: column;
     padding: 11px;
+  }
+
+  .resource-controls {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .filter-control {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .filter-control select {
+    max-width: 60%;
   }
 
   .search-control {
     width: 100%;
+    flex: 1 1 100%;
   }
 
   .record-count {

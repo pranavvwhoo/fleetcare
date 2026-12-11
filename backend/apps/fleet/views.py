@@ -22,6 +22,7 @@ class VehicleViewSet(SupabaseViewSet):
     filterset_fields = ("status", "make", "model", "year")
     search_fields = ("vehicle_code", "registration_number", "make", "model", "vin")
     ordering_fields = ("registration_number", "year", "odometer_km", "created_at")
+    list_fields = "id,vehicle_code,registration_number,make,model,year,vin,odometer_km,status,created_at,updated_at"
     http_method_names = ["get", "post", "patch", "head", "options"]
 
     def query_params(self, request):
@@ -39,6 +40,7 @@ class DriverViewSet(SupabaseViewSet):
     filterset_fields = ("is_active", "licence_expiry")
     search_fields = ("first_name", "last_name", "licence_number", "email", "phone")
     ordering_fields = ("first_name", "last_name", "licence_expiry", "created_at")
+    list_fields = "id,first_name,last_name,email,phone,licence_number,licence_expiry,is_active,created_at,updated_at"
     http_method_names = ["get", "post", "patch", "head", "options"]
 
 
@@ -49,14 +51,24 @@ class AssignmentViewSet(SupabaseViewSet):
     filterset_fields = ("vehicle_id", "driver_id", "ended_at")
     search_fields = ()
     ordering_fields = ("started_at", "ended_at", "created_at")
+    list_fields = (
+        "id,vehicle_id,vehicle:vehicles(id,vehicle_code,registration_number),"
+        "driver_id,driver:drivers(id,first_name,last_name),assigned_by,started_at,"
+        "ended_at,odometer_out_km,odometer_in_km,notes,created_at"
+    )
     http_method_names = ["get", "post", "head", "options"]
 
     def query_params(self, request):
         params, page, page_size = super().query_params(request)
-        params["select"] = (
-            "*,vehicle:vehicles(id,vehicle_code,registration_number),"
-            "driver:drivers(id,first_name,last_name)"
-        )
+        assignment_status = request.query_params.get("assignment_status")
+        if assignment_status:
+            if assignment_status not in {"active", "ended"}:
+                raise ValidationError(
+                    {"assignment_status": "Select either active or ended."}
+                )
+            params["ended_at"] = (
+                "is.null" if assignment_status == "active" else "not.is.null"
+            )
         return params, page, page_size
 
     def create(self, request):

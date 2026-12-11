@@ -27,6 +27,9 @@ const resources = {
       ['status', 'Status', 'select', ['active', 'inactive', 'retired']],
     ],
     columns: ['vehicle_code', 'registration_number', 'make', 'model', 'year', 'odometer_km', 'status'],
+    filters: [
+      { field: 'status', label: 'Vehicle status', options: [['active', 'Active'], ['inactive', 'Inactive'], ['retired', 'Retired']] },
+    ],
   },
   drivers: {
     title: 'Drivers',
@@ -43,6 +46,10 @@ const resources = {
       ['is_active', 'Active', 'checkbox'],
     ],
     columns: ['first_name', 'last_name', 'licence_number', 'licence_expiry', 'is_active'],
+    filters: [
+      { field: 'is_active', label: 'Driver status', options: [['true', 'Active'], ['false', 'Inactive']] },
+      { field: 'licence_expiry', label: 'Licence expires on', type: 'date' },
+    ],
   },
   assignments: {
     title: 'Assignments',
@@ -56,6 +63,9 @@ const resources = {
       ['notes', 'Notes', 'textarea'],
     ],
     columns: ['vehicle_code', 'vehicle_registration', 'driver_name', 'started_at', 'ended_at', 'odometer_out_km', 'odometer_in_km'],
+    filters: [
+      { field: 'assignment_status', label: 'Assignment', options: [['active', 'Active'], ['ended', 'Ended']] },
+    ],
   },
   'maintenance-requests': {
     title: 'Maintenance',
@@ -68,7 +78,11 @@ const resources = {
       ['description', 'Description', 'textarea'],
       ['priority', 'Priority', 'select', ['low', 'normal', 'high', 'urgent']],
     ],
-    columns: ['vehicle', 'title', 'priority', 'status', 'scheduled_at', 'assigned_mechanic_id', 'created_at'],
+    columns: ['vehicle_code', 'title', 'priority', 'status', 'scheduled_at', 'mechanic_name', 'created_at'],
+    filters: [
+      { field: 'status', label: 'Request status', options: [['submitted', 'Submitted'], ['approved', 'Approved'], ['assigned', 'Assigned'], ['in_progress', 'In progress'], ['completed', 'Completed'], ['rejected', 'Rejected'], ['cancelled', 'Cancelled']] },
+      { field: 'priority', label: 'Priority', options: [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']] },
+    ],
   },
   'maintenance-records': {
     title: 'Service history',
@@ -76,6 +90,9 @@ const resources = {
     icon: 'history',
     endpoint: 'maintenance-records/',
     columns: ['request_id', 'completed_on', 'odometer_km', 'cost_amount', 'currency'],
+    filters: [
+      { field: 'completed_on', label: 'Completed on', type: 'date' },
+    ],
   },
   'service-schedules': {
     title: 'Service schedules',
@@ -84,7 +101,7 @@ const resources = {
     endpoint: 'service-schedules/',
     release2: true,
     fields: [
-      ['vehicle', 'Vehicle ID', 'number'],
+      ['vehicle', 'Vehicle (tracking ID)', 'vehicle', { includeInactive: true }],
       ['service_type', 'Service type', 'text'],
       ['interval_km', 'Interval (km)', 'number'],
       ['interval_months', 'Interval (months)', 'number'],
@@ -92,7 +109,11 @@ const resources = {
       ['next_due_date', 'Next due date', 'date'],
       ['notes', 'Notes', 'textarea'],
     ],
-    columns: ['vehicle', 'service_type', 'next_due_km', 'next_due_date', 'is_active'],
+    columns: ['vehicle_code', 'service_type', 'next_due_km', 'next_due_date', 'is_active'],
+    filters: [
+      { field: 'is_active', label: 'Schedule status', options: [['true', 'Active'], ['false', 'Inactive']] },
+      { field: 'next_due_date', label: 'Due on', type: 'date' },
+    ],
   },
   'fuel-records': {
     title: 'Fuel records',
@@ -101,7 +122,7 @@ const resources = {
     endpoint: 'fuel-records/',
     release2: true,
     fields: [
-      ['vehicle', 'Vehicle ID', 'number'],
+      ['vehicle', 'Vehicle (tracking ID)', 'vehicle', { includeInactive: true }],
       ['recorded_on', 'Date', 'date'],
       ['odometer_km', 'Odometer (km)', 'number'],
       ['quantity_litres', 'Quantity (litres)', 'number'],
@@ -109,7 +130,10 @@ const resources = {
       ['currency', 'Currency (ISO code)', 'text'],
       ['fuel_type', 'Fuel type', 'text'],
     ],
-    columns: ['vehicle', 'recorded_on', 'odometer_km', 'quantity_litres', 'unit_price', 'currency'],
+    columns: ['vehicle_code', 'recorded_on', 'odometer_km', 'quantity_litres', 'unit_price', 'currency'],
+    filters: [
+      { field: 'recorded_on', label: 'Recorded on', type: 'date' },
+    ],
   },
   expenses: {
     title: 'Expenses',
@@ -118,29 +142,18 @@ const resources = {
     endpoint: 'expenses/',
     release2: true,
     fields: [
-      ['vehicle', 'Vehicle ID', 'number'],
+      ['vehicle', 'Vehicle (tracking ID)', 'vehicle', { includeRetired: true }],
       ['incurred_on', 'Date', 'date'],
       ['category', 'Category', 'select', ['toll', 'parking', 'repair', 'insurance', 'other']],
       ['description', 'Description', 'text'],
       ['amount', 'Amount', 'number'],
       ['currency', 'Currency (ISO code)', 'text'],
     ],
-    columns: ['vehicle', 'incurred_on', 'category', 'description', 'amount', 'currency'],
-  },
-  'vehicle-documents': {
-    title: 'Documents',
-    subtitle: 'Stay ahead of registration, insurance and inspections.',
-    icon: 'documents',
-    endpoint: 'vehicle-documents/',
-    release2: true,
-    fields: [
-      ['vehicle', 'Vehicle ID', 'number'],
-      ['document_type', 'Document type', 'select', ['registration', 'insurance', 'inspection', 'other']],
-      ['reference', 'Document reference', 'text'],
-      ['expires_on', 'Expiry date', 'date'],
-      ['notes', 'Notes', 'textarea'],
+    columns: ['vehicle_code', 'incurred_on', 'category', 'description', 'amount', 'currency'],
+    filters: [
+      { field: 'category', label: 'Expense category', options: [['toll', 'Toll'], ['parking', 'Parking'], ['repair', 'Repair'], ['insurance', 'Insurance'], ['other', 'Other']] },
+      { field: 'incurred_on', label: 'Incurred on', type: 'date' },
     ],
-    columns: ['vehicle', 'document_type', 'reference', 'expires_on'],
   },
   users: {
     title: 'Team access',
@@ -157,6 +170,10 @@ const resources = {
       ['is_active', 'Active', 'checkbox'],
     ],
     columns: ['email', 'first_name', 'last_name', 'role', 'is_active'],
+    filters: [
+      { field: 'role', label: 'Role', options: [['admin', 'Admin'], ['fleet_manager', 'Fleet manager'], ['mechanic', 'Mechanic'], ['viewer', 'Viewer']] },
+      { field: 'is_active', label: 'Account status', options: [['true', 'Active'], ['false', 'Inactive']] },
+    ],
   },
   'audit-logs': {
     title: 'Audit trail',
@@ -179,7 +196,6 @@ const navigation = [
   { id: 'service-schedules', label: 'Schedules', icon: 'calendar', group: 'Planning', release2: true },
   { id: 'fuel-records', label: 'Fuel', icon: 'fuel', group: 'Planning', release2: true },
   { id: 'expenses', label: 'Expenses', icon: 'receipt', group: 'Planning', release2: true },
-  { id: 'vehicle-documents', label: 'Documents', icon: 'documents', group: 'Planning', release2: true },
   { id: 'reports', label: 'Reports', icon: 'chart', group: 'Planning', release2: true },
   { id: 'users', label: 'Team access', icon: 'users', group: 'Admin', admin: true },
   { id: 'audit-logs', label: 'Audit trail', icon: 'activity', group: 'Admin', admin: true },
@@ -380,9 +396,15 @@ function DashboardSkeleton() {
   )
 }
 
-function MetricCard({ label, value, note, icon, tone, index }) {
+function MetricCard({ label, value, note, icon, tone, index, onClick, destination }) {
   return (
-    <article className={`metric-card metric-${tone}`} style={{ '--card-index': index }}>
+    <button
+      aria-label={`${label}: ${value}. Open ${destination}.`}
+      className={`metric-card metric-${tone}`}
+      onClick={onClick}
+      style={{ '--card-index': index }}
+      type="button"
+    >
       <div className="metric-card-top">
         <span className="metric-icon"><Icon name={icon} size={19} /></span>
         <span className="metric-label">{label}</span>
@@ -390,11 +412,11 @@ function MetricCard({ label, value, note, icon, tone, index }) {
       </div>
       <strong className="metric-value">{numberFormat.format(value)}</strong>
       <div className="metric-card-foot"><span className="metric-pulse" />{note}</div>
-    </article>
+    </button>
   )
 }
 
-function Dashboard({ summary, loading, onNavigate, onRefresh, error, user }) {
+function Dashboard({ summary, loading, onNavigate, onRefresh, error, user, updatedAt }) {
   if (!summary && loading) return <DashboardSkeleton />
   if (!summary) {
     return <ErrorPanel error={error || 'Fleet overview is not available right now.'} onRetry={onRefresh} />
@@ -404,15 +426,17 @@ function Dashboard({ summary, loading, onNavigate, onRefresh, error, user }) {
   const activeVehicles = summary.vehicles?.active ?? 0
   const activePercent = totalVehicles ? Math.round((activeVehicles / totalVehicles) * 100) : 0
   const maintenanceOpen = summary.maintenance?.open ?? 0
-  const attentionCount = (summary.overdue_schedules ?? 0) + (summary.overdue_documents ?? 0) + (summary.expiring_documents ?? 0)
+  const attentionCount = summary.overdue_schedules ?? 0
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening'
   const dateLabel = dateFormat.format(new Date())
   const cards = [
-    { label: 'Vehicles on fleet', value: totalVehicles, note: `${activeVehicles} currently active`, icon: 'vehicles', tone: 'lime' },
-    { label: 'Open maintenance', value: maintenanceOpen, note: `${summary.maintenance?.in_progress ?? 0} in the workshop`, icon: 'maintenance', tone: 'peach' },
-    { label: 'Overdue services', value: summary.overdue_schedules ?? 0, note: 'Need a service date', icon: 'calendar', tone: 'blue' },
-    { label: 'Document alerts', value: (summary.overdue_documents ?? 0) + (summary.expiring_documents ?? 0), note: 'Expired or due soon', icon: 'documents', tone: 'lavender' },
+    { label: 'Vehicles on fleet', value: totalVehicles, note: `${activeVehicles} currently active · view fleet`, icon: 'vehicles', tone: 'lime', page: 'vehicles' },
+    { label: 'Open maintenance', value: maintenanceOpen, note: `${summary.maintenance?.in_progress ?? 0} in the workshop · view requests`, icon: 'maintenance', tone: 'peach', page: 'maintenance-requests' },
+    { label: 'Overdue services', value: attentionCount, note: 'Review service schedules', icon: 'calendar', tone: 'blue', page: 'service-schedules' },
   ]
+  const updatedLabel = updatedAt
+    ? new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit' }).format(new Date(updatedAt))
+    : ''
 
   return (
     <div className="overview-page">
@@ -447,10 +471,10 @@ function Dashboard({ summary, loading, onNavigate, onRefresh, error, user }) {
 
       <div className="section-heading">
         <div><p className="eyebrow">THE BIG PICTURE</p><h2>Fleet pulse</h2></div>
-        <span className="live-caption"><span className="live-dot" /> Updated just now</span>
+        <span className="live-caption"><span className="live-dot" /> Updated {updatedLabel || 'recently'} · select a metric to explore</span>
       </div>
       <section className="metrics-grid">
-        {cards.map((card, index) => <MetricCard key={card.label} {...card} index={index} />)}
+        {cards.map((card, index) => <MetricCard key={card.label} {...card} index={index} destination={card.page.replaceAll('-', ' ')} onClick={() => onNavigate(card.page)} />)}
       </section>
 
       <section className="dashboard-lower">
@@ -483,10 +507,10 @@ function Dashboard({ summary, loading, onNavigate, onRefresh, error, user }) {
             <span className="attention-copy"><strong>Service check-ins</strong><small>Overdue maintenance schedules</small></span>
             <b>{summary.overdue_schedules ?? 0}</b><Icon className="attention-chevron" name="arrow" size={15} />
           </button>
-          <button className="attention-row" onClick={() => onNavigate('vehicle-documents')} type="button">
-            <span className="attention-icon attention-violet"><Icon name="documents" size={18} /></span>
-            <span className="attention-copy"><strong>Document renewals</strong><small>Expired or expiring within 30 days</small></span>
-            <b>{(summary.overdue_documents ?? 0) + (summary.expiring_documents ?? 0)}</b><Icon className="attention-chevron" name="arrow" size={15} />
+          <button className="attention-row" onClick={() => onNavigate('maintenance-requests')} type="button">
+            <span className="attention-icon attention-violet"><Icon name="maintenance" size={18} /></span>
+            <span className="attention-copy"><strong>Open work orders</strong><small>Requests that still need attention</small></span>
+            <b>{numberFormat.format(maintenanceOpen)}</b><Icon className="attention-chevron" name="arrow" size={15} />
           </button>
           <div className="attention-footer"><span className="status-dot" />{attentionCount ? 'A quick check now can prevent a last-minute scramble.' : 'Everything is up to date. Nice work.'}</div>
         </article>
@@ -505,7 +529,7 @@ function Dashboard({ summary, loading, onNavigate, onRefresh, error, user }) {
   )
 }
 
-function ResourcePage({ page, items, user, search, onSearch, onCreate, onAction, busy, error, loading, onRetry, searchPending }) {
+function ResourcePage({ page, items, user, search, onSearch, filters, onFilterChange, onCreate, onAction, busy, error, loading, onRetry, searchPending, listPage, listHasNext, onPageChange }) {
   const resource = resources[page]
   const canWrite = ['admin', 'fleet_manager'].includes(user.role) && resource.fields
   const visibleItems = Array.isArray(items) ? items : []
@@ -522,24 +546,39 @@ function ResourcePage({ page, items, user, search, onSearch, onCreate, onAction,
 
       <div className="resource-toolbar">
         <div className="record-count"><strong>{numberFormat.format(visibleItems.length)}</strong> {visibleItems.length === 1 ? 'record' : 'records'} <span>in this view</span></div>
-        <label className="search-control">
-          <Icon name="search" size={17} />
-          <input onChange={(event) => onSearch(event.target.value)} placeholder={`Search ${resource.title.toLowerCase()}…`} type="search" value={search} />
-          {searchPending && <span aria-label="Waiting to search" className="search-pending" />}
-        </label>
+        <div className="resource-controls">
+          {(resource.filters ?? []).map((filter) => (
+            <label className="filter-control" key={filter.field}>
+              <span>{filter.label}</span>
+              {filter.type === 'date' ? (
+                <input aria-label={filter.label} onChange={(event) => onFilterChange(filter.field, event.target.value)} type="date" value={filters[filter.field] ?? ''} />
+              ) : (
+                <select aria-label={filter.label} onChange={(event) => onFilterChange(filter.field, event.target.value)} value={filters[filter.field] ?? ''}>
+                  <option value="">All</option>
+                  {filter.options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              )}
+            </label>
+          ))}
+          <label className="search-control">
+            <Icon name="search" size={17} />
+            <input onChange={(event) => onSearch(event.target.value)} placeholder={`Search ${resource.title.toLowerCase()}…`} type="search" value={search} />
+            {searchPending && <span aria-label="Waiting to search" className="search-pending" />}
+          </label>
+        </div>
       </div>
 
       {error && <div className="inline-notice notice-error" role="alert"><span>{error}</span><button onClick={onRetry} type="button">Try again</button></div>}
       {loading && visibleItems.length > 0 && <div className="table-progress"><span /></div>}
 
-      <div className="table-card">
+      <div className={`table-card ${visibleItems.length ? 'table-card-populated' : ''}`}>
         {loading && !visibleItems.length ? <TableSkeleton /> : visibleItems.length ? (
           <div className="table-scroll">
-            <table>
-              <thead><tr>{resource.columns.map((column) => <th key={column}>{column.replaceAll('_', ' ')}</th>)}{page === 'assignments' || page === 'maintenance-requests' ? <th>Quick actions</th> : null}</tr></thead>
+            <table className={page === 'maintenance-requests' ? 'maintenance-table' : page === 'assignments' ? 'assignment-table' : page === 'service-schedules' ? 'service-schedules-table' : undefined}>
+              <thead><tr>{resource.columns.map((column) => <th key={column}>{column === 'vehicle_code' ? 'Vehicle tracking ID' : column === 'mechanic_name' ? 'Mechanic name' : column.replaceAll('_', ' ')}</th>)}{page === 'assignments' || page === 'maintenance-requests' ? <th>Quick actions</th> : null}</tr></thead>
               <tbody>
                 {visibleItems.map((item) => <tr key={item.id}>
-                  {resource.columns.map((column) => <td key={column}>{renderCell(column, item[column])}</td>)}
+                  {resource.columns.map((column) => <td key={column}>{renderCell(column, item[column], ['maintenance-requests', 'assignments', 'service-schedules'].includes(page))}</td>)}
                   {page === 'assignments' || page === 'maintenance-requests' ? <td><RowActions page={page} item={item} role={user.role} onAction={onAction} busy={busy} /></td> : null}
                 </tr>)}
               </tbody>
@@ -554,6 +593,15 @@ function ResourcePage({ page, items, user, search, onSearch, onCreate, onAction,
           </div>
         )}
       </div>
+      {(visibleItems.length > 0 || listPage > 1) && (
+        <nav aria-label="Record pages" className="table-pagination">
+          <span>Page {listPage} · {visibleItems.length} records shown</span>
+          <div>
+            <button disabled={listPage <= 1 || loading} onClick={() => onPageChange(listPage - 1)} type="button">Previous</button>
+            <button disabled={!listHasNext || loading} onClick={() => onPageChange(listPage + 1)} type="button">Next</button>
+          </div>
+        </nav>
+      )}
     </section>
   )
 }
@@ -568,8 +616,15 @@ function TableSkeleton() {
   )
 }
 
-function renderCell(column, value) {
+function renderCell(column, value, compactTrackingId = false) {
   if (value === null || value === undefined || value === '') return <span className="cell-muted">—</span>
+  if (compactTrackingId && column === 'vehicle_code') {
+    const trackingId = String(value)
+    const compactId = trackingId.length > 20
+      ? `${trackingId.slice(0, 13)}…${trackingId.slice(-4)}`
+      : trackingId
+    return <strong aria-label={`Full vehicle tracking ID: ${trackingId}`} className="cell-primary" title={trackingId}>{compactId}</strong>
+  }
   if (typeof value === 'boolean') return <span className={`boolean-chip ${value ? 'is-yes' : 'is-no'}`}><i />{value ? 'Active' : 'Inactive'}</span>
   if (['status', 'role'].includes(column)) {
     const tone = ['completed', 'active', 'admin', 'approved'].includes(String(value)) ? 'good' : ['urgent', 'rejected', 'retired', 'cancelled'].includes(String(value)) ? 'alert' : 'neutral'
@@ -594,7 +649,7 @@ function renderCell(column, value) {
       return `${appointmentDate} · ${formatAppointmentTime(appointment)} IST`
     }
   }
-  if (typeof value === 'string' && value.includes('T')) {
+  if (typeof value === 'string' && ['created_at', 'updated_at', 'started_at', 'ended_at'].includes(column)) {
     const parsedDate = new Date(value)
     return Number.isNaN(parsedDate.getTime()) ? value : `${dateFormat.format(parsedDate)} · ${parsedDate.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
   }
@@ -635,7 +690,7 @@ function relationSearchValue(kind, item) {
   return kind === 'vehicle' ? item.vehicle_code : item.first_name || item.email
 }
 
-function SearchableRelationField({ name, label, kind, includeInactive = false, value, onChange }) {
+function SearchableRelationField({ name, label, kind, includeInactive = false, includeRetired = false, value, onChange }) {
   const [query, setQuery] = useState('')
   const [options, setOptions] = useState([])
   const [selected, setSelected] = useState(null)
@@ -650,7 +705,9 @@ function SearchableRelationField({ name, label, kind, includeInactive = false, v
   const inputValue = open ? query : selectedLabel
   const listId = `relation-options-${name}`
   const helperText = kind === 'vehicle'
-    ? includeInactive
+    ? includeRetired
+      ? 'Choose any vehicle, including retired vehicles, for historical expenses.'
+      : includeInactive
       ? 'Choose an active or inactive vehicle; retired vehicles are excluded.'
       : 'Choose an active vehicle by its generated tracking ID.'
     : kind === 'driver'
@@ -662,7 +719,7 @@ function SearchableRelationField({ name, label, kind, includeInactive = false, v
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       const filters = kind === 'vehicle'
-        ? (includeInactive ? { include_inactive: 'true' } : { status: 'active' })
+        ? (includeRetired ? {} : includeInactive ? { include_inactive: 'true' } : { status: 'active' })
         : kind === 'driver'
           ? { is_active: 'true' }
           : {}
@@ -677,7 +734,7 @@ function SearchableRelationField({ name, label, kind, includeInactive = false, v
         if (controller.signal.aborted) return
         const rows = payload.results ?? payload
         const available = rows.filter((item) => {
-          if (kind === 'vehicle') return includeInactive ? item.status !== 'retired' : item.status === 'active'
+          if (kind === 'vehicle') return includeRetired || (includeInactive ? item.status !== 'retired' : item.status === 'active')
           if (kind === 'mechanic') return true
           if (!item.is_active || !item.licence_expiry) return false
           const today = new Date()
@@ -696,7 +753,7 @@ function SearchableRelationField({ name, label, kind, includeInactive = false, v
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [endpoint, includeInactive, kind, open, query, retry])
+  }, [endpoint, includeInactive, includeRetired, kind, open, query, retry])
 
   function choose(item) {
     setSelected(item)
@@ -806,7 +863,7 @@ function Field({ definition, value, onChange }) {
   const [name, label, type, options] = definition
   const optional = ['vin', 'email', 'phone', 'licence_expiry', 'interval_km', 'interval_months', 'next_due_km', 'next_due_date'].includes(name)
   if (type === 'vehicle' || type === 'driver') {
-    return <SearchableRelationField includeInactive={options?.includeInactive === true} kind={type} label={label} name={name} onChange={onChange} value={value} />
+    return <SearchableRelationField includeInactive={options?.includeInactive === true} includeRetired={options?.includeRetired === true} kind={type} label={label} name={name} onChange={onChange} value={value} />
   }
   if (type === 'checkbox') {
     return <label className="check-field"><input checked={Boolean(value)} onChange={(event) => onChange(name, event.target.checked)} type="checkbox" /><span className="check-mark"><Icon name="check" size={12} /></span>{label}</label>
@@ -1123,13 +1180,11 @@ function Reports({ report, error, loading, onRetry }) {
           <div className="report-value-list">{(data.fuel ?? []).length ? data.fuel.map((row) => <div className="report-fuel-row" key={row.currency}><span><strong>{row.currency}</strong><small>{Number(row.litres).toLocaleString('en-IN', { maximumFractionDigits: 3 })} L · {row.fill_count} fills</small></span><b>{Number(row.total).toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b></div>) : <span className="report-no-data">No fuel purchases recorded yet.</span>}</div>
         </article>
         <article className="report-card report-card-detail" style={{ '--report-index': 4 }}>
-          <div className="report-card-top"><span className="report-icon report-icon-2"><Icon name="documents" size={19} /></span><span className="report-period">NEXT 30 DAYS</span></div>
-          <h2>Service & document compliance</h2><p>Due dates, odometer thresholds and expiry dates.</p>
+          <div className="report-card-top"><span className="report-icon report-icon-2"><Icon name="calendar" size={19} /></span><span className="report-period">NEXT 30 DAYS</span></div>
+          <h2>Service compliance</h2><p>Due dates and odometer thresholds.</p>
           <div className="compliance-grid">
             <div><strong>{numberFormat.format(compliance.overdue_schedules ?? 0)}</strong><span>Overdue services</span></div>
             <div><strong>{numberFormat.format(compliance.due_soon_schedules ?? 0)}</strong><span>Services due soon</span></div>
-            <div><strong>{numberFormat.format(compliance.expired_documents ?? 0)}</strong><span>Expired documents</span></div>
-            <div><strong>{numberFormat.format(compliance.expiring_documents ?? 0)}</strong><span>Documents expiring</span></div>
           </div>
         </article>
       </div>
@@ -1171,6 +1226,10 @@ function App() {
   const [report, setReport] = useState(null)
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [filtersByPage, setFiltersByPage] = useState({})
+  const [listPage, setListPage] = useState(1)
+  const [listHasNext, setListHasNext] = useState(false)
+  const [dashboardUpdatedAt, setDashboardUpdatedAt] = useState(null)
   const [recordDialog, setRecordDialog] = useState(false)
   const [actionDialog, setActionDialog] = useState(null)
   const [error, setError] = useState('')
@@ -1184,6 +1243,8 @@ function App() {
   const [authReload, setAuthReload] = useState(0)
   const cache = useRef(new Map())
   const forceFetch = useRef(false)
+  const activeFilters = filtersByPage[page] ?? {}
+  const activeFilterKey = JSON.stringify(activeFilters)
 
   const visibleNavigation = useMemo(() => navigation.filter((item) => {
     if (item.admin && user?.role !== 'admin') return false
@@ -1247,7 +1308,10 @@ function App() {
   }, [token, authReload])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 320)
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+      setListPage(1)
+    }, 320)
     return () => window.clearTimeout(timer)
   }, [search])
 
@@ -1259,7 +1323,8 @@ function App() {
     }
     const controller = new AbortController()
     const query = page in resources ? debouncedSearch : ''
-    const key = `${page}:${query.toLowerCase()}`
+    const filterValues = JSON.parse(activeFilterKey)
+    const key = `${page}:${query.toLowerCase()}:${page in resources ? listPage : 1}:${activeFilterKey}`
     const cached = cache.current.get(key)
     const shouldForceFetch = forceFetch.current
     forceFetch.current = false
@@ -1268,12 +1333,15 @@ function App() {
       if (page === 'dashboard') setSummary(cached.data)
       else if (page === 'reports') setReport(cached.data)
       else setItems(cached.data)
+      if (page === 'dashboard') setDashboardUpdatedAt(cached.time)
+      if (page in resources) setListHasNext(Boolean(cached.next))
     } else if (page === 'dashboard') {
       setSummary(null)
     } else if (page === 'reports') {
       setReport(null)
     } else {
       setItems([])
+      setListHasNext(false)
     }
     if (isFresh && !shouldForceFetch) {
       setDataLoading(false)
@@ -1286,21 +1354,37 @@ function App() {
       ? 'dashboard/summary/'
       : page === 'reports'
         ? 'reports/overview/'
-        : `${resources[page].endpoint}${query ? `?search=${encodeURIComponent(query)}` : ''}`
+        : `${resources[page].endpoint}?${new URLSearchParams({
+            page: String(listPage),
+            page_size: '25',
+            ...(query ? { search: query } : {}),
+            ...Object.fromEntries(Object.entries(filterValues).filter(([, value]) => value !== '')),
+          }).toString()}`
     apiRequest(requestPath, { signal: controller.signal }).then((payload) => {
       if (controller.signal.aborted) return
       const data = page === 'dashboard' || page === 'reports' ? payload : payload.results ?? payload
-      cache.current.set(key, { data, time: Date.now() })
+      const fetchedAt = Date.now()
+      cache.current.set(key, { data, time: fetchedAt, next: payload.next })
       if (page === 'dashboard') setSummary(data)
       else if (page === 'reports') setReport(data)
       else setItems(data)
+      if (page === 'dashboard') setDashboardUpdatedAt(fetchedAt)
+      if (page in resources) setListHasNext(Boolean(payload.next))
     }).catch((requestError) => {
       if (!controller.signal.aborted && !isAbort(requestError)) setError(requestError.message)
     }).finally(() => {
       if (!controller.signal.aborted) setDataLoading(false)
     })
     return () => controller.abort()
-  }, [token, user, page, debouncedSearch, reload])
+  }, [token, user, page, debouncedSearch, activeFilterKey, listPage, reload])
+
+  function updateListFilter(field, value) {
+    setFiltersByPage((current) => ({
+      ...current,
+      [page]: { ...current[page], [field]: value },
+    }))
+    setListPage(1)
+  }
 
   function refreshData() {
     cache.current.clear()
@@ -1312,6 +1396,7 @@ function App() {
     setPage(nextPage)
     setSearch('')
     setDebouncedSearch('')
+    setListPage(1)
     setError('')
   }
 
@@ -1438,7 +1523,7 @@ function App() {
         </header>
         <div className="page-content">
           {page === 'dashboard' ? (
-            <Dashboard summary={summary} loading={dataLoading} error={error} onNavigate={navigateTo} onRefresh={refreshData} user={user} />
+            <Dashboard summary={summary} loading={dataLoading} error={error} onNavigate={navigateTo} onRefresh={refreshData} user={user} updatedAt={dashboardUpdatedAt} />
           ) : page === 'calendar' ? (
             <CalendarPage onNavigate={navigateTo} />
           ) : page === 'reports' ? (
@@ -1453,6 +1538,11 @@ function App() {
               onCreate={() => setRecordDialog(true)}
               onRetry={refreshData}
               onSearch={setSearch}
+              filters={activeFilters}
+              onFilterChange={updateListFilter}
+              listPage={listPage}
+              listHasNext={listHasNext}
+              onPageChange={setListPage}
               page={page}
               search={search}
               searchPending={search.trim() !== debouncedSearch}
